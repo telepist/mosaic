@@ -1,6 +1,7 @@
 import com.jakewharton.mosaic.buildsupport.ZigDownloadTask
 import java.nio.file.FileSystems
 import java.nio.file.Files
+import org.gradle.jvm.toolchain.JavaLanguageVersion
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
@@ -44,11 +45,20 @@ def zigDownload = tasks.register('zigDownload', ZigDownloadTask) {
 	outputDir = layout.buildDirectory.dir('zig')
 }
 
-jextract.libraries.register('mosaic') {
-	header = file('src/commonMain/c/mosaic.h')
-	includes.add(layout.projectDirectory.dir('src/commonMain/c'))
-	headerClassName = 'Libmosaic'
-	targetPackage = 'com.jakewharton.mosaic.tty'
+jextract {
+	// Plugin's download(JavaLanguageVersion) API is broken on Gradle 9 (it tries to instantiate
+	// an interface with constructor args). Override the convention's version directly instead.
+	// The plugin creates a default RemoteJextractInstallation seeded with the running JDK's major
+	// version, but the Kotlin code targets jextract 22's API (e.g. count(seg) vs old count$get(seg)).
+	def defaultInstall = installation.get() as de.infolektuell.gradle.jextract.tasks.RemoteJextractInstallation
+	defaultInstall.javaLanguageVersion.set(JavaLanguageVersion.of(22))
+
+	libraries.register('mosaic') {
+		header = file('src/commonMain/c/mosaic.h')
+		includes.add(layout.projectDirectory.dir('src/commonMain/c'))
+		headerClassName = 'Libmosaic'
+		targetPackage = 'com.jakewharton.mosaic.tty'
+	}
 }
 
 kotlin {
@@ -113,6 +123,11 @@ kotlin {
 			compileJavaTaskProvider.configure { task ->
 				task.sourceCompatibility = '22'
 				task.targetCompatibility = '22'
+				// Source 22 (FFM API) requires JDK 22+ javac. If the daemon's JDK is older,
+				// auto-provision a JDK 22 toolchain via foojay-resolver.
+				task.javaCompiler = javaToolchains.compilerFor {
+					languageVersion = JavaLanguageVersion.of(22)
+				}
 			}
 			associateWith(mainCompilation.get())
 		}
