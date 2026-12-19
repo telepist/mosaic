@@ -5,6 +5,7 @@
 
 New:
 - JVM support for RISC-V and s390x!
+- `runMosaic` and `runMosaicBlocking` accept a `nonInteractiveAnsiLevel` which sets the ANSI color support assumed when running without a TTY (`NonInteractivePolicy.Ignore` and `AssumeAndIgnore`). Previously this was always `AnsiLevel.NONE`, which stripped all color from output.
 
 Changed:
 - Use the AndroidX versions of the Compose runtime and lifecycle dependencies which are now fully multiplatform. Dependency constraints to the corresponding JetBrains artifacts (which are now empty) are present to prevent symbol duplication.

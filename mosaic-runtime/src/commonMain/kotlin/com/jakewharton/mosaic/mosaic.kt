@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.jakewharton.mosaic.NonInteractivePolicy.Exit
 import com.jakewharton.mosaic.layout.KeyEvent
 import com.jakewharton.mosaic.layout.MosaicNode
+import com.jakewharton.mosaic.terminal.AnsiLevel
 import com.jakewharton.mosaic.terminal.KeyboardEvent
 import com.jakewharton.mosaic.terminal.Terminal
 import com.jakewharton.mosaic.ui.BoxMeasurePolicy
@@ -43,19 +44,49 @@ public fun runMosaicMain(
 	runMosaicBlocking(content = content)
 }
 
+/**
+ * Run [content] as a Mosaic composition, blocking the calling thread until it completes.
+ *
+ * @param onNonInteractive Behavior when there is no interactive TTY.
+ * @param nonInteractiveAnsiLevel ANSI color support to assume when running without a TTY (see
+ * [NonInteractivePolicy.Ignore] and [NonInteractivePolicy.AssumeAndIgnore]). Defaults to
+ * [AnsiLevel.NONE]. Set this when output is known to reach something that renders color, such as
+ * a console window whose virtual terminal processing was enabled by the caller. Ignored when an
+ * interactive TTY is bound, since its capabilities are detected.
+ * @return false if [onNonInteractive] is [NonInteractivePolicy.Return] and there is no TTY.
+ */
 public fun runMosaicBlocking(
 	onNonInteractive: NonInteractivePolicy = Exit,
+	nonInteractiveAnsiLevel: AnsiLevel = AnsiLevel.NONE,
 	content: @Composable () -> Unit,
 ): Boolean {
 	return runBlocking {
-		runMosaic(onNonInteractive, content)
+		runMosaic(onNonInteractive, nonInteractiveAnsiLevel, content)
 	}
 }
 
-public suspend fun runMosaic(
+@Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+public fun runMosaicBlocking(
 	onNonInteractive: NonInteractivePolicy = Exit,
 	content: @Composable () -> Unit,
-): Boolean = withTerminal(onNonInteractive) { terminal ->
+): Boolean = runMosaicBlocking(onNonInteractive, AnsiLevel.NONE, content)
+
+/**
+ * Run [content] as a Mosaic composition, suspending until it completes.
+ *
+ * @param onNonInteractive Behavior when there is no interactive TTY.
+ * @param nonInteractiveAnsiLevel ANSI color support to assume when running without a TTY (see
+ * [NonInteractivePolicy.Ignore] and [NonInteractivePolicy.AssumeAndIgnore]). Defaults to
+ * [AnsiLevel.NONE]. Set this when output is known to reach something that renders color, such as
+ * a console window whose virtual terminal processing was enabled by the caller. Ignored when an
+ * interactive TTY is bound, since its capabilities are detected.
+ * @return false if [onNonInteractive] is [NonInteractivePolicy.Return] and there is no TTY.
+ */
+public suspend fun runMosaic(
+	onNonInteractive: NonInteractivePolicy = Exit,
+	nonInteractiveAnsiLevel: AnsiLevel = AnsiLevel.NONE,
+	content: @Composable () -> Unit,
+): Boolean = withTerminal(onNonInteractive, nonInteractiveAnsiLevel) { terminal ->
 	val rendering = if (env("MOSAIC_DEBUG_RENDERING") == "true") {
 		DebugRendering(terminal.capabilities)
 	} else {
@@ -64,6 +95,12 @@ public suspend fun runMosaic(
 
 	runMosaicComposition(terminal, rendering, content)
 }
+
+@Deprecated("Retained for binary compatibility", level = DeprecationLevel.HIDDEN)
+public suspend fun runMosaic(
+	onNonInteractive: NonInteractivePolicy = Exit,
+	content: @Composable () -> Unit,
+): Boolean = runMosaic(onNonInteractive, AnsiLevel.NONE, content)
 
 internal suspend fun runMosaicComposition(
 	terminal: Terminal,

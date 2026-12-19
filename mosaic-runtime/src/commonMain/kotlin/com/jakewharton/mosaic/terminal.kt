@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 internal suspend fun withTerminal(
 	onNonInteractive: NonInteractivePolicy,
+	nonInteractiveAnsiLevel: AnsiLevel = AnsiLevel.NONE,
 	block: suspend (Terminal) -> Unit,
 ): Boolean = coroutineScope {
 	val tty = if (onNonInteractive != AssumeAndIgnore) {
@@ -34,7 +35,7 @@ internal suspend fun withTerminal(
 	}
 
 	tty.use {
-		val terminal = tty?.asTerminalIn(this) ?: NonInteractiveTerminal
+		val terminal = tty?.asTerminalIn(this) ?: NonInteractiveTerminal(nonInteractiveAnsiLevel)
 		terminal.use { block(it) }
 	}
 
@@ -52,14 +53,19 @@ public enum class NonInteractivePolicy {
 	/** Immediately return false. */
 	Return,
 
-	/** Continue running with a fake [Terminal] with default state, no capabilities, and no events. */
+	/**
+	 * Continue running with a fake [Terminal] with default state, no events, and no capabilities
+	 * other than the caller-supplied ANSI level (`nonInteractiveAnsiLevel` on [runMosaic]).
+	 */
 	Ignore,
 
 	/** Assume the absence of a TTY without checking, and proceed using [Ignore]. */
 	AssumeAndIgnore,
 }
 
-internal object NonInteractiveTerminal : Terminal, Terminal.State, Terminal.Capabilities {
+internal class NonInteractiveTerminal(
+	override val ansiLevel: AnsiLevel = AnsiLevel.NONE,
+) : Terminal, Terminal.State, Terminal.Capabilities {
 	override val name: String? get() = null
 	override val interactive: Boolean get() = false
 
@@ -71,7 +77,6 @@ internal object NonInteractiveTerminal : Terminal, Terminal.State, Terminal.Capa
 	override val theme: StateFlow<Terminal.Theme> = MutableStateFlow(Terminal.Theme.Unknown)
 	override val size: StateFlow<Terminal.Size> = MutableStateFlow(Terminal.Size.Default)
 
-	override val ansiLevel: AnsiLevel get() = AnsiLevel.NONE
 	override val cursorVisibility: Boolean get() = false
 	override val focusEvents: Boolean get() = false
 	override val inBandResizeEvents: Boolean get() = false
